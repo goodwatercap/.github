@@ -234,14 +234,15 @@ jobs:
 
       - name: Build and push image
         if: inputs.dockerfile
-        uses: docker/build-push-action@v1
-        with:
-          dockerfile: ${{ inputs.dockerfile }}
-          username: _json_key
-          password: ${{ secrets.gcp_service_account_key }}
-          registry: gcr.io
-          repository: ${{ secrets.repository }}
-          tags: ${{ steps.get_sha.outputs.sha }}
+        # Plain docker rather than a container action: the runner pulls a container
+        # action's image from Docker Hub at job setup even when the step is skipped.
+        # gcr.io auth comes from `gcloud auth configure-docker` above.
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          IMAGE: gcr.io/${{ secrets.repository }}:${{ steps.get_sha.outputs.sha }}
+        run: |-
+          docker build --file "$DOCKERFILE" --tag "$IMAGE" .
+          docker push "$IMAGE"
 
       - name: Write TFVars
         if: ${{ inputs.tf_var_json }}
